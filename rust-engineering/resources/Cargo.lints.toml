@@ -1,0 +1,30 @@
+# Baseline workspace lints: Clippy pedantic + panic-free production code.
+# Copy into root Cargo.toml and add `[lints] workspace = true` to each member crate.
+
+[workspace.lints.rust]
+future_incompatible = { level = "warn", priority = -1 }
+nonstandard_style = { level = "deny", priority = -1 }
+# Upgrade to "deny" for published libraries:
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# Panic & safety prevention (exempt test modules/harnesses explicitly)
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+fallible_impl_from = "deny"
+
+# Match & API ergonomics
+wildcard_enum_match_arm = "deny"
+unneeded_field_pattern = "deny"
+fn_params_excessive_bools = "deny"
+must_use_candidate = "deny"
+
+# Performance & redundancy
+redundant_clone = "deny"
+needless_collect = "deny"
+large_enum_variant = "deny"
