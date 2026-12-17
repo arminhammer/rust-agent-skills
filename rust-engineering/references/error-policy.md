@@ -1,6 +1,6 @@
 # Error Policy
 
-Errors are **exhaustive** and **thorough**, and both are required. There are no exceptions.
+Errors are **thorough**, always, and **exhaustive** unless the API is expected to grow.
 
 - **Exhaustive**: a caller can `match` every failure without a `_` arm, so a new failure stops their build until they handle it.
 - **Thorough**: every failure a caller or operator would handle differently is its own case, and carries what they need to handle it.
@@ -19,7 +19,7 @@ This is stricter than `M-APP-ERROR`, which also lets in-repo crates used only by
 2. The struct's fields are private: the kind and the backtrace.
 3. Every error captures a `std::backtrace::Backtrace` where it is created, including in `From` conversions.
 4. Its failure cases are a public `enum` named after it (`StoreErrorKind`), returned by `kind()`.
-5. No error type or kind is `#[non_exhaustive]`.
+5. No error type or kind is `#[non_exhaustive]` unless [the rule below](#exhaustive-or-non_exhaustive) allows it.
 6. The upstream cause is kept in the variant and returned from `Error::source()`.
 7. Errors implement `Debug`, `Display` and `std::error::Error`, and are `Send + Sync + 'static`.
 8. No `anyhow`, `eyre` or `Box<dyn Error>` in a public signature or a public field. Name the cause's type, or wrap an open-ended one in your own type.
@@ -77,13 +77,26 @@ match error.kind() {
 
 Code outside the crate that implements one of its traits has to create these errors, so give it public constructors (and `Cause::new`). Errors that only the crate creates keep their constructors `pub(crate)`.
 
-## No `#[non_exhaustive]`
+## Exhaustive or `#[non_exhaustive]`
 
-The ban covers every enum and struct in the workspace, not only errors. The `lint` task in `resources/mise.toml` fails on the attribute.
+Types are exhaustive by default. This applies to every public enum and struct, not only errors.
 
-The cost is deliberate: adding a variant, or a field to a variant or to a struct with public fields, is a breaking change. `cargo semver-checks` reports it, and it needs the version bump (the minor version before 1.0).
+| API | Choice |
+|---|---|
+| Extension points: traits others implement (providers, stores, plugins) and the types and errors that cross them | **Exhaustive.** Implementers and the crate must handle every case, so a new one should stop the build. |
+| Surfaces that many consumers use and that are expected to grow, such as the API for writing workflows | **Consider `#[non_exhaustive]`.** A new case then ships without breaking callers, who must keep a `_` arm. |
+| Anything else | **Exhaustive.** |
 
-A dependency's `#[non_exhaustive]` enum still needs a `_` arm. List every variant you know and keep the `_` for the rest; `wildcard_enum_match_arm` enforces the list.
+Each `#[non_exhaustive]` states on the same line why the type is expected to grow. The `lint` task fails without it:
+
+```rust
+#[non_exhaustive] // New step outcomes arrive with new workflow features.
+pub enum StepErrorKind {
+```
+
+Adding a variant to an exhaustive enum, a field to one of its variants, or a public field to an exhaustive struct with public fields is a breaking change. `cargo semver-checks` reports it, and it needs the version bump (the minor version before 1.0).
+
+A `#[non_exhaustive]` enum from another crate needs a `_` arm. List every variant you know beside it; `wildcard_enum_match_arm` enforces the list.
 
 ## Applications
 
@@ -91,7 +104,7 @@ Use one application error type (`anyhow` or equivalent) throughout the crate. Do
 
 ## Enforcement
 
-Lints in `resources/Cargo.lints.toml` cover dropped errors (`map_err_ignore`, `let_underscore_must_use`, `unused_result_ok`) and panics. The `lint` task rejects `#[non_exhaustive]`. No existing lint checks the other rules or thoroughness, so check them in review until a custom lint does.
+Lints in `resources/Cargo.lints.toml` cover dropped errors (`map_err_ignore`, `let_underscore_must_use`, `unused_result_ok`) and panics. The `lint` task rejects a `#[non_exhaustive]` with no reason. No existing lint checks the other rules or thoroughness, so check them in review until a custom lint does.
 
 ## Stricter types
 

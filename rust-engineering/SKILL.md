@@ -2,7 +2,7 @@
 name: rust-engineering
 description: >-
   Write, refactor, review, and scaffold Rust code and crates using strict,
-  panic-free lints, canonical error structs with exhaustive and thorough failure kinds, mandatory red-first test-driven development (Cucumber BDD for observable behavior),
+  panic-free lints, canonical error structs with thorough, exhaustive-by-default failure kinds, mandatory red-first test-driven development (Cucumber BDD for observable behavior),
   the rust-best-practices skill, Microsoft's Pragmatic Rust Guidelines
   (https://microsoft.github.io/rust-guidelines/agents/all.txt), and repository
   engineering practices derived from jackdaw and blockseg.
@@ -26,7 +26,7 @@ Before designing or writing non-trivial Rust code:
    - After installing, read its `SKILL.md` from the path the installer prints. It may not appear in your skill list until the next session.
    - If the user declines, cannot be asked, or the install fails, read `SKILL.md` and the chapters from `https://raw.githubusercontent.com/apollographql/skills/main/skills/rust-best-practices/` without installing.
    - If neither works, continue with the rest of this skill and state in your final report that `rust-best-practices` was not applied.
-2. **Consult Microsoft's Pragmatic Rust Guidelines**: Fetch and read `https://microsoft.github.io/rust-guidelines/agents/all.txt` (via web fetch/browser/curl if network is available, or a locally cached copy if offline). Where it conflicts with this skill (it hides error kinds; [references/error-policy.md](./references/error-policy.md) makes them public and exhaustive), this skill wins. Apply its checklist (`M-*` rules) across API design, error structs (`M-ERRORS-CANONICAL-STRUCTS` for libraries vs `M-APP-ERROR` for applications), lint overrides (`M-LINT-OVERRIDE-EXPECT`), `Debug`/`Display` (`M-PUBLIC-DEBUG`, `M-PUBLIC-DISPLAY`), panic discipline (`M-PANIC-ON-BUG`), async signatures, and module structure.
+2. **Consult Microsoft's Pragmatic Rust Guidelines**: Fetch and read `https://microsoft.github.io/rust-guidelines/agents/all.txt` (via web fetch/browser/curl if network is available, or a locally cached copy if offline). Where it conflicts with this skill (it hides error kinds; [references/error-policy.md](./references/error-policy.md) makes them public), this skill wins. Apply its checklist (`M-*` rules) across API design, error structs (`M-ERRORS-CANONICAL-STRUCTS` for libraries vs `M-APP-ERROR` for applications), lint overrides (`M-LINT-OVERRIDE-EXPECT`), `Debug`/`Display` (`M-PUBLIC-DEBUG`, `M-PUBLIC-DISPLAY`), panic discipline (`M-PANIC-ON-BUG`), async signatures, and module structure.
 
 ## 2. Enforce Red-First Test-Driven Development
 
@@ -67,7 +67,7 @@ Read [references/clippy-and-lints.md](./references/clippy-and-lints.md) for full
 
 Pull forward proven structural, reliability, and supply-chain practices:
 
-- **Error handling & APIs**: Follow the strict error policy in [references/error-policy.md](./references/error-policy.md): errors are exhaustive and thorough, library errors are canonical structs, and `anyhow` is for application crates only. Never use `#[non_exhaustive]`. Document public items (`#![warn(missing_docs)]` / `#![deny(missing_docs)]`) and verify docs with `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`.
+- **Error handling & APIs**: Follow the strict error policy in [references/error-policy.md](./references/error-policy.md): library errors are thorough canonical structs, and `anyhow` is for application crates only. Keep types exhaustive; use `#[non_exhaustive]`, with a reason, only where an API is expected to grow. Document public items (`#![warn(missing_docs)]` / `#![deny(missing_docs)]`) and verify docs with `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`.
 - **Borrowing, ownership, & type safety**: Prefer `&str`, `&[T]`, `Cow<'_, T>`, and iterators over `.clone()` and intermediate `.collect()`. Encode state invariants with the type-state pattern when invalid transitions should be compile errors.
 - **Granular features & shared crates**: Factor genuinely identical infrastructure into a shared crate with opt-in Cargo features (`default = []`), keeping divergent domain logic separate. Verify `--no-default-features`, single-feature builds (`cargo hack clippy --each-feature --no-dev-deps -- -D warnings`), and supported targets (e.g., Wasm).
 - **Supply chain & reproducibility**: Pin toolchains (`rust-toolchain.toml` or `mise.toml`) and declare `rust-version` (MSRV). Use `--locked` in automation. Maintain `deny.toml` (`cargo deny check licenses bans sources`), `cargo audit` (with justified `.cargo/audit.toml` ignores), and `cargo semver-checks` for published libraries. Record provenance (`UPSTREAM`) for any vendored code.
@@ -82,7 +82,7 @@ Run `mise run check` after your final edit. It must pass, and no step may be ski
 | Task | Requirement |
 |---|---|
 | `fmt` | `rustfmt` clean |
-| `lint`, `doc` | No warnings, and no `#[non_exhaustive]` |
+| `lint`, `doc` | No warnings, and a reason on every `#[non_exhaustive]` |
 | `hack` | Every feature combination passes Clippy |
 | `test` | All tests pass |
 | `coverage` | All tests together reach 100% of lines and functions |
