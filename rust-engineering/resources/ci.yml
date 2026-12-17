@@ -1,0 +1,26 @@
+# Copy to .github/workflows/ci.yml and require the `gate` job in branch protection.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      # Installs the tools pinned in mise.toml.
+      - uses: jdx/mise-action@v5
+      - run: |
+          for task in fmt lint hack test doc coverage deny audit; do
+            mise run "$task"
+          done
+      - run: mise run semver "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - run: mise run mutants

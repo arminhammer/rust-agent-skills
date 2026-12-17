@@ -34,6 +34,21 @@ Key runner invariants (see [../resources/bdd_runner.rs](../resources/bdd_runner.
 - **Isolated `World`**: Every scenario creates a fresh `TempDir`, fresh store/database, and deterministic virtual clock or mock server (`wiremock`, `TestEngine`). Never mutate shared repository fixtures.
 - **Hang watchdog (for async/engine suites)**: Track active scenarios and abort with diagnostic output (names of overdue scenarios) if a scenario exceeds a timeout so hangs fail fast instead of stalling CI.
 
+## Steps Under Strict Lints
+
+- Put steps in `tests/steps/mod.rs`. A `tests/steps.rs` file becomes a separate test target.
+- Declare the world `pub(crate)`.
+- Name step functions so no parameter shadows them (`given_age`, not `age`).
+- Cucumber fixes the step signature, so a step that only reads needs:
+  ```rust
+  #[expect(
+      clippy::needless_pass_by_value,
+      clippy::needless_pass_by_ref_mut,
+      reason = "cucumber fixes the step signature"
+  )]
+  ```
+  List only the lints that fire, or `#[expect]` reports the rest as unfulfilled.
+
 ## Standard Tag Vocabulary
 
 Filter tags in the runner's `filter_run_and_exit` closure so default `cargo test` stays fast and completely offline:

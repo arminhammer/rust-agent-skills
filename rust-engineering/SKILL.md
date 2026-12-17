@@ -1,8 +1,8 @@
 ---
 name: rust-engineering
 description: >-
-  Write, refactor, review, and scaffold Rust code and crates using Clippy pedantic
-  and panic-free lints, mandatory red-first BDD test-driven development with Cucumber,
+  Write, refactor, review, and scaffold Rust code and crates using strict,
+  panic-free lints, Microsoft-style canonical error structs, mandatory red-first BDD test-driven development with Cucumber,
   the rust-best-practices skill, Microsoft's Pragmatic Rust Guidelines
   (https://microsoft.github.io/rust-guidelines/agents/all.txt), and repository
   engineering practices derived from jackdaw and blockseg.
@@ -33,17 +33,17 @@ All new behavior and bug fixes follow **Red -> Green -> Refactor**:
 
 For runner setup, tag conventions (`@todo`, `@implemented`, `@slow`, `@network`, `@region`), hang watchdogs, and isolated `World` patterns, read [references/bdd-conventions.md](./references/bdd-conventions.md) and [resources/bdd_runner.rs](./resources/bdd_runner.rs).
 
-## 3. Configure and Enforce Clippy Pedantic
+## 3. Configure and Enforce Strict Lints
 
-Every Rust crate or workspace must have Clippy `pedantic` and panic-prevention lints configured and passing with `-D warnings`:
+Every Rust crate or workspace must pass the strict lint set with `-D warnings`:
 
-- **Configure `Cargo.toml`**: Ensure `[workspace.lints.clippy]` (inherited via `[lints] workspace = true`) or `[lints.clippy]` enables `pedantic = { level = "warn", priority = -1 }` (or `"deny"`), alongside strict safety/correctness lints (`unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `fallible_impl_from`, `wildcard_enum_match_arm`, `unneeded_field_pattern`, `fn_params_excessive_bools`, `must_use_candidate`) and `missing_docs` for libraries. Use [resources/Cargo.lints.toml](./resources/Cargo.lints.toml) as the baseline.
-- **No silent `#[allow]` in production code**: Refactor the code first. If an override is genuinely required, use `#[expect(clippy::..., reason = "...")]` with a concise justification (never bare `#[allow(...)]`). Test binaries and `#[cfg(test)]` modules may exempt `unwrap_used`, `expect_used`, `panic`, and `indexing_slicing`.
+- **Configure lints**: Copy [resources/Cargo.lints.toml](./resources/Cargo.lints.toml) into the root `Cargo.toml` and [resources/clippy.toml](./resources/clippy.toml) beside it. Do not lower a level.
+- **No `#[allow]`**: Refactor the code first. If an override is genuinely required, use `#[expect(clippy::..., reason = "...")]`. Test code may panic through the `clippy.toml` settings, so it needs no attribute. The error policy in section 4 takes no overrides.
 - **Run Clippy cleanly**:
   ```bash
   cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
   ```
-  (If a workspace defines heavy opt-in C++/bundled build features that are reserved for release/CI, use the project's canonical `just` or `mise` lint task locally.)
+  (If a workspace defines heavy opt-in C++/bundled build features that are reserved for release/CI, use the project's canonical `mise` lint task locally.)
 
 Read [references/clippy-and-lints.md](./references/clippy-and-lints.md) for full lint configuration, `clippy.toml` thresholds, and handling false positives.
 
@@ -51,20 +51,39 @@ Read [references/clippy-and-lints.md](./references/clippy-and-lints.md) for full
 
 Pull forward proven structural, reliability, and supply-chain practices:
 
-- **Error handling & APIs**: Use `thiserror` (or canonical error structs with cause/backtrace) in libraries; reserve `anyhow` for application/CLI crates. Mark public enums and error types `#[non_exhaustive]`. Document public items (`#![warn(missing_docs)]` / `#![deny(missing_docs)]`) and verify docs with `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`.
+- **Error handling & APIs**: Follow the strict error policy in [references/error-policy.md](./references/error-policy.md): library errors are canonical structs, and `anyhow` is for application crates only. Mark public enums `#[non_exhaustive]`. Document public items (`#![warn(missing_docs)]` / `#![deny(missing_docs)]`) and verify docs with `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`.
 - **Borrowing, ownership, & type safety**: Prefer `&str`, `&[T]`, `Cow<'_, T>`, and iterators over `.clone()` and intermediate `.collect()`. Encode state invariants with the type-state pattern when invalid transitions should be compile errors.
 - **Granular features & shared crates**: Factor genuinely identical infrastructure into a shared crate with opt-in Cargo features (`default = []`), keeping divergent domain logic separate. Verify `--no-default-features`, single-feature builds (`cargo hack clippy --each-feature --no-dev-deps -- -D warnings`), and supported targets (e.g., Wasm).
 - **Supply chain & reproducibility**: Pin toolchains (`rust-toolchain.toml` or `mise.toml`) and declare `rust-version` (MSRV). Use `--locked` in automation. Maintain `deny.toml` (`cargo deny check licenses bans sources`), `cargo audit` (with justified `.cargo/audit.toml` ignores), and `cargo semver-checks` for published libraries. Record provenance (`UPSTREAM`) for any vendored code.
-- **Automation & hooks**: Keep canonical commands in a `justfile` or `mise.toml` and wire fast path-scoped local git hooks (`pre-commit`: clippy + build; `pre-push`: offline BDD/unit tests).
+- **Automation & hooks**: Keep canonical commands in `mise.toml` tasks and run the full gate in CI and from the `pre-push` hook (section 5).
 
 Read [references/repo-practices.md](./references/repo-practices.md) for detailed checklists and patterns.
 
 ## 5. Verification Gate (Before Completing Any Task)
 
-Run and verify all applicable checks after your final edit:
+Run `mise run check` after your final edit. It must pass, and no step may be skipped or weakened:
 
-1. `cargo fmt --all -- --check`
-2. `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` (or project's `mise run lint` / `just lint`)
-3. `cargo test --workspace --locked` (BDD `.feature` suites + unit tests + `cargo test --doc`)
-4. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`
-5. When dependencies, features, or public APIs changed: feature-matrix clippy (`cargo hack`), `cargo deny check licenses bans sources`, `cargo audit`, and `cargo semver-checks` if configured.
+| Task | Requirement |
+|---|---|
+| `fmt` | `rustfmt` clean |
+| `lint`, `doc` | No warnings |
+| `hack` | Every feature combination passes Clippy |
+| `test` | All tests pass |
+| `coverage` | `.feature` scenarios alone reach 100% of lines and functions |
+| `mutants` | `.feature` scenarios alone catch every mutant |
+| `deny`, `audit` | No findings beyond the documented ignores |
+| `semver` | No breaking change without the matching version bump |
+
+If a project has no gate, install it first:
+
+| From `resources/` | To |
+|---|---|
+| `mise.toml`, `deny.toml`, `clippy.toml` | workspace root |
+| `audit.toml` | `.cargo/audit.toml` |
+| `ci.yml` | `.github/workflows/ci.yml` |
+| `pre-push` | `.git/hooks/pre-push` |
+| `bdd_runner.rs` | `tests/features.rs`, with steps in `tests/steps/mod.rs` |
+
+Tools: `mise install` fetches the versions pinned in `mise.toml`, and `rustup component add llvm-tools-preview` adds what coverage needs. Keep `cargo-llvm-cov` at 0.9 or later, since older releases find no coverage data with recent Cargo.
+
+Never add an ignore, raise a skip or lower a threshold to make the gate pass without the user's approval.
