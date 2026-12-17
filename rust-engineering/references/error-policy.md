@@ -1,6 +1,11 @@
 # Error Policy
 
-Strict form of Microsoft's `M-ERRORS-CANONICAL-STRUCTS` and `M-APP-ERROR`. There are no exceptions.
+Errors are **exhaustive** and **thorough**, and both are required. There are no exceptions.
+
+- **Exhaustive**: a caller can `match` every failure without a `_` arm, so a new failure stops their build until they handle it.
+- **Thorough**: every failure a caller or operator would handle differently is its own case, and carries what they need to handle it.
+
+This builds on Microsoft's `M-ERRORS-CANONICAL-STRUCTS` and `M-APP-ERROR`, and departs from the former in one place: the failure kind is public, not hidden behind `is_xxx()` methods.
 
 ## Which crates are libraries
 
@@ -10,16 +15,75 @@ This is stricter than `M-APP-ERROR`, which also lets in-repo crates used only by
 
 ## Libraries
 
-1. Every public error type is a `struct` named for its situation (`ConfigError`, `DownloadError`). No public error enums.
-2. All fields are private.
+1. Every public error type is a `struct` named for its situation (`StoreError`, `DownloadError`).
+2. The struct's fields are private: the kind and the backtrace.
 3. Every error captures a `std::backtrace::Backtrace` where it is created, including in `From` conversions.
-4. The upstream cause is kept and returned from `Error::source()`.
-5. Variants of failure go in a `pub(crate) enum ErrorKind`, never exposed. Callers use `is_xxx()` and accessor methods.
-6. Errors implement `Debug`, `Display` and `std::error::Error`, and are `Send + Sync + 'static`.
-7. No `anyhow`, `eyre` or `Box<dyn Error>` in a public signature.
-8. No shared catch-all error: a function returns an error type that covers only what it can fail with.
+4. Its failure cases are a public `enum` named after it (`StoreErrorKind`), returned by `kind()`.
+5. No error type or kind is `#[non_exhaustive]`.
+6. The upstream cause is kept in the variant and returned from `Error::source()`.
+7. Errors implement `Debug`, `Display` and `std::error::Error`, and are `Send + Sync + 'static`.
+8. No `anyhow`, `eyre` or `Box<dyn Error>` in a public signature or a public field. Name the cause's type, or wrap an open-ended one in your own type.
+9. No shared catch-all error: a function returns an error type that covers only what it can fail with.
 
 `snafu` and `thiserror` are fine for implementing these, as long as the public type is a struct.
+
+## Thoroughness
+
+- No catch-all variants (`Other`, `Internal`, `Unknown`).
+- No `message: String` standing in for a cause or a reason. Never format an upstream error into a string: keep the value.
+- Each variant has named fields with the context of that failure: the operation, the id, the limit.
+- If callers may retry, the variant or a method on the error says which failures are worth it.
+
+## Example
+
+```rust
+#[derive(Debug)]
+pub struct StoreError {
+    kind: StoreErrorKind,
+    backtrace: Backtrace,
+}
+
+/// Every way a store operation can fail.
+#[derive(Debug)]
+pub enum StoreErrorKind {
+    /// The backend could not be reached. Worth retrying.
+    Unavailable { operation: &'static str, cause: Cause },
+    /// A stored record could not be decoded.
+    CorruptRecord { instance_id: String, cause: Cause },
+    /// This store cannot do what was asked.
+    Unsupported { feature: &'static str },
+}
+
+/// The upstream error behind a failure, of a type this crate does not fix.
+#[derive(Debug)]
+pub struct Cause(Box<dyn Error + Send + Sync>);
+
+impl StoreError {
+    pub const fn kind(&self) -> &StoreErrorKind {
+        &self.kind
+    }
+}
+```
+
+A caller handles every case:
+
+```rust
+match error.kind() {
+    StoreErrorKind::Unavailable { .. } => retry(),
+    StoreErrorKind::CorruptRecord { instance_id, .. } => quarantine(instance_id),
+    StoreErrorKind::Unsupported { feature } => report(feature),
+}
+```
+
+Code outside the crate that implements one of its traits has to create these errors, so give it public constructors (and `Cause::new`). Errors that only the crate creates keep their constructors `pub(crate)`.
+
+## No `#[non_exhaustive]`
+
+The ban covers every enum and struct in the workspace, not only errors. The `lint` task in `resources/mise.toml` fails on the attribute.
+
+The cost is deliberate: adding a variant, or a field to a variant or to a struct with public fields, is a breaking change. `cargo semver-checks` reports it, and it needs the version bump (the minor version before 1.0).
+
+A dependency's `#[non_exhaustive]` enum still needs a `_` arm. List every variant you know and keep the `_` for the rest; `wildcard_enum_match_arm` enforces the list.
 
 ## Applications
 
@@ -27,7 +91,7 @@ Use one application error type (`anyhow` or equivalent) throughout the crate. Do
 
 ## Enforcement
 
-Lints in `resources/Cargo.lints.toml` cover dropped errors (`map_err_ignore`, `let_underscore_must_use`, `unused_result_ok`) and panics. No existing lint checks rules 1-8, so check them in review until a custom lint does.
+Lints in `resources/Cargo.lints.toml` cover dropped errors (`map_err_ignore`, `let_underscore_must_use`, `unused_result_ok`) and panics. The `lint` task rejects `#[non_exhaustive]`. No existing lint checks the other rules or thoroughness, so check them in review until a custom lint does.
 
 ## Stricter types
 

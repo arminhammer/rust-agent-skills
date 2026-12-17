@@ -35,8 +35,7 @@ get_unwrap = "deny"
 # Types
 as_conversions = "deny"
 arithmetic_side_effects = "deny"
-exhaustive_enums = "deny"
-exhaustive_structs = "deny"
+# `exhaustive_enums` and `exhaustive_structs` stay off: `#[non_exhaustive]` is banned (see error-policy.md).
 wildcard_enum_match_arm = "deny"
 unneeded_field_pattern = "deny"
 fn_params_excessive_bools = "deny"

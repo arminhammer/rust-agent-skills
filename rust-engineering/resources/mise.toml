@@ -33,7 +33,12 @@ run = [
 run = "cargo fmt --all -- --check"
 
 [tasks.lint]
-run = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
+description = "Clippy, and no #[non_exhaustive] anywhere"
+# Exclude vendored directories with a pathspec, for example ':!vendor/'.
+run = [
+    "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings",
+    '''if git grep --untracked -nE '^[[:space:]]*#!?\[(cfg_attr\(.*)?non_exhaustive' -- '*.rs'; then echo '#[non_exhaustive] is banned'; exit 1; fi''',
+]
 
 [tasks.hack]
 description = "Clippy on every feature combination"

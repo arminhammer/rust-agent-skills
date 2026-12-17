@@ -13,7 +13,7 @@ Good engineering patterns observed across the `jackdaw` and `blockseg` workspace
 - **Library vs. application errors**:
   - Follow [error-policy.md](./error-policy.md): canonical error structs in libraries, one application error type in applications.
 - **Future-proof public APIs**:
-  - Annotate public enums with `#[non_exhaustive]` so variants can be added without breaking semver. Keep struct fields private.
+  - Never use `#[non_exhaustive]`: a new variant should stop callers compiling, and ships as a breaking release. Keep struct fields private.
   - Ensure public types implement `Debug` (`M-PUBLIC-DEBUG`) and human-facing/error types implement `Display` (`M-PUBLIC-DISPLAY`).
 - **Documentation as a build gate**:
   - Deny `missing_docs` through the workspace lints.
