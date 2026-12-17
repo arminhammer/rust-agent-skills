@@ -17,6 +17,15 @@ Follow this workflow whenever writing, modifying, reviewing, or scaffolding Rust
 Before designing or writing non-trivial Rust code:
 
 1. **Activate `rust-best-practices`**: Read the `rust-best-practices` skill and its relevant chapters (`references/chapter_01.md` through `chapter_09.md`) for borrowing/ownership, Clippy, performance, error handling, testing, generics, type-state, docs, and pointers.
+
+   It is a separate skill from [apollographql/skills](https://www.skills.sh/apollographql/skills/rust-best-practices) and is not bundled with this one. If it is not in your skill list or skills directories:
+   - Tell the user it is missing and ask to install it with this command, replacing `claude-code` with the agent you are running as (needs Node.js; `-g` installs for the user, so the project is left untouched):
+     ```bash
+     npx skills add apollographql/skills --skill rust-best-practices -g -a claude-code -y
+     ```
+   - After installing, read its `SKILL.md` from the path the installer prints. It may not appear in your skill list until the next session.
+   - If the user declines, cannot be asked, or the install fails, read `SKILL.md` and the chapters from `https://raw.githubusercontent.com/apollographql/skills/main/skills/rust-best-practices/` without installing.
+   - If neither works, continue with the rest of this skill and state in your final report that `rust-best-practices` was not applied.
 2. **Consult Microsoft's Pragmatic Rust Guidelines**: Fetch and read `https://microsoft.github.io/rust-guidelines/agents/all.txt` (via web fetch/browser/curl if network is available, or a locally cached copy if offline). Apply its checklist (`M-*` rules) across API design, error structs (`M-ERRORS-CANONICAL-STRUCTS` for libraries vs `M-APP-ERROR` for applications), lint overrides (`M-LINT-OVERRIDE-EXPECT`), `Debug`/`Display` (`M-PUBLIC-DEBUG`, `M-PUBLIC-DISPLAY`), panic discipline (`M-PANIC-ON-BUG`), async signatures, and module structure.
 
 ## 2. Enforce Red-First BDD Test-Driven Development
