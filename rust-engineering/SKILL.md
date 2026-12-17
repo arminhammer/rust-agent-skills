@@ -2,7 +2,7 @@
 name: rust-engineering
 description: >-
   Write, refactor, review, and scaffold Rust code and crates using strict,
-  panic-free lints, Microsoft-style canonical error structs, mandatory red-first BDD test-driven development with Cucumber,
+  panic-free lints, Microsoft-style canonical error structs, mandatory red-first test-driven development (Cucumber BDD for observable behavior),
   the rust-best-practices skill, Microsoft's Pragmatic Rust Guidelines
   (https://microsoft.github.io/rust-guidelines/agents/all.txt), and repository
   engineering practices derived from jackdaw and blockseg.
@@ -28,17 +28,24 @@ Before designing or writing non-trivial Rust code:
    - If neither works, continue with the rest of this skill and state in your final report that `rust-best-practices` was not applied.
 2. **Consult Microsoft's Pragmatic Rust Guidelines**: Fetch and read `https://microsoft.github.io/rust-guidelines/agents/all.txt` (via web fetch/browser/curl if network is available, or a locally cached copy if offline). Apply its checklist (`M-*` rules) across API design, error structs (`M-ERRORS-CANONICAL-STRUCTS` for libraries vs `M-APP-ERROR` for applications), lint overrides (`M-LINT-OVERRIDE-EXPECT`), `Debug`/`Display` (`M-PUBLIC-DEBUG`, `M-PUBLIC-DISPLAY`), panic discipline (`M-PANIC-ON-BUG`), async signatures, and module structure.
 
-## 2. Enforce Red-First BDD Test-Driven Development
+## 2. Enforce Red-First Test-Driven Development
 
 All new behavior and bug fixes follow **Red -> Green -> Refactor**:
 
-1. **Red**: Write or update a Gherkin `.feature` scenario (`Given` / `When` / `Then`) describing the observable behavior first, along with its step definitions in the Cucumber test suite. Run the BDD test target and **watch it fail** (either an assertion failure or a step-definition failure via `.fail_on_skipped()`).
-2. **Green**: Implement the minimal, idiomatic Rust code needed to pass the scenario.
-3. **Supplement & Refactor**:
-   - Add focused `#[cfg(test)]` unit tests for internal edge cases (descriptive behavior names, one behavior per test).
-   - Add executable doc tests (`///`) for public API examples.
-   - Use `trybuild` compile-fail UI tests when enforcing compile-time invariants (macros, type-state, determinism guards).
-   - Keep test-only helpers in a dedicated dev-dependency crate (e.g., `testkit`) so production binaries never link test utilities.
+1. **Pick the layer**: Use the one test layer that states the behavior most directly:
+
+   | Behavior | Test |
+   |---|---|
+   | Observable by a user or calling system: a requirement, workflow or acceptance criterion | Gherkin `.feature` scenario (`Given` / `When` / `Then`) with Cucumber step definitions |
+   | Internal logic, edge cases, boundary math, invariants, error paths | `#[cfg(test)]` unit test (descriptive behavior name, one behavior per test) |
+   | A crate's public API, or several modules together | Integration test in `tests/` |
+   | Compile-time invariants (macros, type-state, determinism guards) | `trybuild` compile-fail UI test |
+   | Public API examples | Doc test (`///`) |
+
+2. **Check the existing tests**: A test at any layer counts. Do not add a `.feature` scenario, or any other test, that only repeats what an existing test already checks. A refactor that changes no behavior needs no new test.
+3. **Red**: Write or update the test first, run it and **watch it fail**.
+4. **Green**: Implement the minimal, idiomatic Rust code needed to pass it.
+5. **Refactor**: Clean up under passing tests. Keep test-only helpers in a dedicated dev-dependency crate (e.g., `testkit`) so production binaries never link test utilities.
 
 For runner setup, tag conventions (`@todo`, `@implemented`, `@slow`, `@network`, `@region`), hang watchdogs, and isolated `World` patterns, read [references/bdd-conventions.md](./references/bdd-conventions.md) and [resources/bdd_runner.rs](./resources/bdd_runner.rs).
 
@@ -78,8 +85,8 @@ Run `mise run check` after your final edit. It must pass, and no step may be ski
 | `lint`, `doc` | No warnings |
 | `hack` | Every feature combination passes Clippy |
 | `test` | All tests pass |
-| `coverage` | `.feature` scenarios alone reach 100% of lines and functions |
-| `mutants` | `.feature` scenarios alone catch every mutant |
+| `coverage` | All tests together reach 100% of lines and functions |
+| `mutants` | All tests together catch every mutant |
 | `deny`, `audit` | No findings beyond the documented ignores |
 | `semver` | No breaking change without the matching version bump |
 
@@ -91,7 +98,7 @@ If a project has no gate, install it first:
 | `audit.toml` | `.cargo/audit.toml` |
 | `ci.yml` | `.github/workflows/ci.yml` |
 | `pre-push` | `.git/hooks/pre-push` |
-| `bdd_runner.rs` | `tests/features.rs`, with steps in `tests/steps/mod.rs` |
+| `bdd_runner.rs` | `tests/features.rs`, with steps in `tests/steps/mod.rs` (only for crates with `.feature` scenarios) |
 
 Tools: `mise install` fetches the versions pinned in `mise.toml`, and `rustup component add llvm-tools-preview` adds what coverage needs. Keep `cargo-llvm-cov` at 0.9 or later, since older releases find no coverage data with recent Cargo.
 

@@ -4,6 +4,8 @@ Derived from `blockseg` (`AGENTS.md`, `blockseg/tests/features/README.md`, `comm
 
 ## Red-First Workflow
 
+Use this for behavior a user or calling system can observe. SKILL.md section 2 says when another test layer fits better.
+
 1. **Write the `.feature` file first**: Capture the user/system requirement in plain Gherkin (`Feature` -> `As a ... / I want ... / So that ...`, `Rule`, `Scenario`, `Scenario Outline`) using `Given` / `When` / `Then`.
 2. **Write or verify step bindings**: Leave steps unimplemented or assert the expected post-condition before writing production code.
 3. **Run and observe failure (Red)**:
@@ -71,7 +73,7 @@ When multiple crates or test suites share fixtures, assertions, mock harnesses, 
 
 ## Complementary Test Layers (`rust-best-practices` Chapter 5)
 
-BDD `.feature` scenarios specify externally observable behavior. Complement them with:
+BDD `.feature` scenarios specify externally observable behavior. The other layers cover the rest, and count equally towards coverage and mutation testing:
 
 1. **Unit tests (`#[cfg(test)]`)**: Co-located in the module under test for edge cases, boundary math, and internal invariants.
    - Name tests like sentences describing behavior: `parse_should_reject_empty_input()`.
