@@ -35,13 +35,13 @@ Good engineering patterns observed across the `jackdaw` and `blockseg` workspace
   - Explicit license allowlist matching the project's license.
 - **Vulnerability auditing (`cargo audit`)**: Run `cargo audit` in CI; document any unavoidable temporary advisory ignores in `.cargo/audit.toml` with the exact reason and removal condition.
 - **Semver checks**: For published libraries, run `cargo semver-checks -p <crate> --all-features` before releasing.
-- **Vendored code provenance**: Never hand-edit vendored code. Update via a reproducible script (`just update-...`) and record an `UPSTREAM` file containing repository URL, ref, commit SHA, and source path.
+- **Vendored code provenance**: Never hand-edit vendored code. Update via a reproducible script (`mise run update-...`) and record an `UPSTREAM` file containing repository URL, ref, commit SHA, and source path.
 
 ## 5. Task Runners, Build Environment, and Local CI
 
-- **Single source of truth for commands**: Expose canonical `check`, `lint`, `fmt`, `test`, `doc`, `deny`, and `ci` recipes via `justfile` or `mise.toml`.
+- **Single source of truth for commands**: Expose canonical `check`, `lint`, `fmt`, `test`, `doc`, `deny`, and `ci` tasks in `mise.toml`.
 - **Use `--locked`**: Pass `--locked` on build, lint, test, and doc commands in CI and git hooks so `Cargo.lock` drift is caught immediately.
 - **Build-cache discipline**: Centralize shared env vars (`CARGO_TARGET_DIR`, native library paths) in one sourced script or task config; never set per-invocation `CC`/`CXX`/`CFLAGS`/`RUSTFLAGS` overrides that invalidate C/C++ build scripts (e.g., `libduckdb-sys`, `valhalla`).
 - **Fast local git hooks**:
   - `pre-commit`: Run `cargo clippy` (`-D warnings`) and `cargo build` only on crates touched by staged files.
-  - `pre-push`: Run `just check`, the full gate, including `@slow` and `@network` scenarios.
+  - `pre-push`: Run `mise run check`, the full gate, including `@slow` and `@network` scenarios.

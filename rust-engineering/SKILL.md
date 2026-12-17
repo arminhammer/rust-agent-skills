@@ -43,7 +43,7 @@ Every Rust crate or workspace must pass the strict lint set with `-D warnings`:
   ```bash
   cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
   ```
-  (If a workspace defines heavy opt-in C++/bundled build features that are reserved for release/CI, use the project's canonical `just` or `mise` lint task locally.)
+  (If a workspace defines heavy opt-in C++/bundled build features that are reserved for release/CI, use the project's canonical `mise` lint task locally.)
 
 Read [references/clippy-and-lints.md](./references/clippy-and-lints.md) for full lint configuration, `clippy.toml` thresholds, and handling false positives.
 
@@ -55,15 +55,15 @@ Pull forward proven structural, reliability, and supply-chain practices:
 - **Borrowing, ownership, & type safety**: Prefer `&str`, `&[T]`, `Cow<'_, T>`, and iterators over `.clone()` and intermediate `.collect()`. Encode state invariants with the type-state pattern when invalid transitions should be compile errors.
 - **Granular features & shared crates**: Factor genuinely identical infrastructure into a shared crate with opt-in Cargo features (`default = []`), keeping divergent domain logic separate. Verify `--no-default-features`, single-feature builds (`cargo hack clippy --each-feature --no-dev-deps -- -D warnings`), and supported targets (e.g., Wasm).
 - **Supply chain & reproducibility**: Pin toolchains (`rust-toolchain.toml` or `mise.toml`) and declare `rust-version` (MSRV). Use `--locked` in automation. Maintain `deny.toml` (`cargo deny check licenses bans sources`), `cargo audit` (with justified `.cargo/audit.toml` ignores), and `cargo semver-checks` for published libraries. Record provenance (`UPSTREAM`) for any vendored code.
-- **Automation & hooks**: Keep canonical commands in a `justfile` or `mise.toml` and run the full gate in CI and from the `pre-push` hook (section 5).
+- **Automation & hooks**: Keep canonical commands in `mise.toml` tasks and run the full gate in CI and from the `pre-push` hook (section 5).
 
 Read [references/repo-practices.md](./references/repo-practices.md) for detailed checklists and patterns.
 
 ## 5. Verification Gate (Before Completing Any Task)
 
-Run `just check` after your final edit. It must pass, and no step may be skipped or weakened:
+Run `mise run check` after your final edit. It must pass, and no step may be skipped or weakened:
 
-| Recipe | Requirement |
+| Task | Requirement |
 |---|---|
 | `fmt` | `rustfmt` clean |
 | `lint`, `doc` | No warnings |
@@ -78,12 +78,12 @@ If a project has no gate, install it first:
 
 | From `resources/` | To |
 |---|---|
-| `justfile`, `deny.toml`, `clippy.toml` | workspace root |
+| `mise.toml`, `deny.toml`, `clippy.toml` | workspace root |
 | `audit.toml` | `.cargo/audit.toml` |
 | `ci.yml` | `.github/workflows/ci.yml` |
 | `pre-push` | `.git/hooks/pre-push` |
 | `bdd_runner.rs` | `tests/features.rs`, with steps in `tests/steps/mod.rs` |
 
-Tools: `cargo install --locked just cargo-hack cargo-llvm-cov cargo-mutants cargo-deny cargo-audit cargo-semver-checks` and `rustup component add llvm-tools-preview`. Use `cargo-llvm-cov` 0.9 or later, since older releases find no coverage data with recent Cargo.
+Tools: `mise install` fetches the versions pinned in `mise.toml`, and `rustup component add llvm-tools-preview` adds what coverage needs. Keep `cargo-llvm-cov` at 0.9 or later, since older releases find no coverage data with recent Cargo.
 
 Never add an ignore, raise a skip or lower a threshold to make the gate pass without the user's approval.

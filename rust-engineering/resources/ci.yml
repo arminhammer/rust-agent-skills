@@ -14,11 +14,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt, llvm-tools-preview
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just,cargo-hack,cargo-llvm-cov,cargo-mutants,cargo-deny,cargo-audit,cargo-semver-checks
-      - run: just fmt lint hack test doc coverage deny audit
-      - run: just semver "$BASE"
+      # Installs the tools pinned in mise.toml.
+      - uses: jdx/mise-action@v5
+      - run: |
+          for task in fmt lint hack test doc coverage deny audit; do
+            mise run "$task"
+          done
+      - run: mise run semver "$BASE"
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - run: just mutants
+      - run: mise run mutants
