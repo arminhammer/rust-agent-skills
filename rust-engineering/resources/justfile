@@ -1,0 +1,41 @@
+# The quality gate. `just check` must pass before work is done; CI runs the same recipes.
+
+# Coverage and mutants run every scenario that is not tagged @todo.
+export BDD_SLOW := "1"
+export BDD_NETWORK := "1"
+
+check: fmt lint hack test doc coverage deny audit semver mutants
+
+fmt:
+    cargo fmt --all -- --check
+
+lint:
+    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+# No --locked: --no-dev-deps rewrites the manifests while it runs.
+hack:
+    cargo hack --feature-powerset --no-dev-deps clippy --workspace -- -D warnings
+
+test:
+    cargo test --workspace --all-features --locked
+
+doc:
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
+
+# Only the Cucumber target counts towards coverage.
+coverage:
+    cargo llvm-cov --workspace --all-features --locked --test features --fail-under-lines 100 --fail-under-functions 100
+
+deny:
+    cargo deny --all-features check
+
+audit:
+    cargo audit --deny warnings
+
+# Skipped only when the workspace has no library, which semver-checks rejects.
+semver base="origin/main":
+    if cargo metadata --no-deps --format-version 1 | grep -qE '"kind":\["(r?lib)"\]'; then cargo semver-checks --workspace --all-features --baseline-rev {{ base }}; fi
+
+# Only the Cucumber target may catch a mutant. Any missed or timed-out mutant fails.
+mutants:
+    cargo mutants --workspace --all-features -- --test features

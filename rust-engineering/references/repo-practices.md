@@ -11,13 +11,12 @@ Good engineering patterns observed across the `jackdaw` and `blockseg` workspace
 ## 2. Error Handling, Types, and Public APIs
 
 - **Library vs. application errors**:
-  - Libraries define typed error types (`thiserror` / `snafu` or Microsoft's `M-ERRORS-CANONICAL-STRUCTS` pattern with source chain and context) and avoid `unwrap()`/`expect()`/`panic!()`.
-  - Applications/binaries may use `anyhow` at the top level to attach context and format exit diagnostics.
+  - Follow [error-policy.md](./error-policy.md): canonical error structs in libraries, one application error type in applications.
 - **Future-proof public APIs**:
-  - Annotate public enums and error structs with `#[non_exhaustive]` so variants/fields can be added without breaking semver.
+  - Annotate public enums with `#[non_exhaustive]` so variants can be added without breaking semver. Keep struct fields private.
   - Ensure public types implement `Debug` (`M-PUBLIC-DEBUG`) and human-facing/error types implement `Display` (`M-PUBLIC-DISPLAY`).
 - **Documentation as a build gate**:
-  - Enable `#![warn(missing_docs)]` (or `#![deny(missing_docs)]`) at `lib.rs` root.
+  - Deny `missing_docs` through the workspace lints.
   - Check docs with `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` (and `--no-default-features` when features gate doc links).
 
 ## 3. Feature Hygiene, MSRV, and Cross-Target Checks
@@ -45,4 +44,4 @@ Good engineering patterns observed across the `jackdaw` and `blockseg` workspace
 - **Build-cache discipline**: Centralize shared env vars (`CARGO_TARGET_DIR`, native library paths) in one sourced script or task config; never set per-invocation `CC`/`CXX`/`CFLAGS`/`RUSTFLAGS` overrides that invalidate C/C++ build scripts (e.g., `libduckdb-sys`, `valhalla`).
 - **Fast local git hooks**:
   - `pre-commit`: Run `cargo clippy` (`-D warnings`) and `cargo build` only on crates touched by staged files.
-  - `pre-push`: Run offline BDD + unit tests on changed crates; keep `@slow`, `@network`, and large-fixture suites opt-in.
+  - `pre-push`: Run `just check`, the full gate, including `@slow` and `@network` scenarios.

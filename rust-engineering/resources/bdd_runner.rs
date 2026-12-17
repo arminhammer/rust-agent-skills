@@ -4,13 +4,6 @@
 //! - `@todo` scenarios are skipped until implemented.
 //! - `@slow` and `@network` scenarios require explicit opt-in env vars.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing
-)]
-
 mod steps;
 
 use cucumber::World as _;
