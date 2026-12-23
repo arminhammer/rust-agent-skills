@@ -45,3 +45,13 @@ Good engineering patterns observed across the `jackdaw` and `blockseg` workspace
 - **Fast local git hooks**:
   - `pre-commit`: Run `cargo clippy` (`-D warnings`) and `cargo build` only on crates touched by staged files.
   - `pre-push`: Run `mise run check`, the full gate, including `@slow` and `@network` scenarios.
+
+## 6. Bounded verification
+
+For projects with a `verify-local` manifest, define a `verify` task in the project's `mise.toml`. Pin the controller version and use the project's manifest, adapter, and retained cases. Add `{ task = "verify" }` to `tasks.check.run` for pre-push and add `verify` to the task loop in [CI](../resources/ci.yml). The generic templates leave these project-specific choices open.
+
+- **During development**, explore the affected property with targeted faults. Replay failures against the original build, then check the retained cases against changed code with `verify-local regression`. Preserve the original checks and witnesses.
+- **For pre-push and CI**, run retained regressions and a fresh, short campaign with a fixed seed and explicit run, step, and time limits. Require each regression to pass and the campaign to return `NO_FAILURE_WITHIN_BOUNDS`. Fail the task on a violation, inconclusive result, or harness error, including a missing controller.
+- **For scheduled CI**, use larger budgets and rotate seeds to explore additional histories. Keep campaign output in ignored `.verify/` directories and promote reproducible failures to version-controlled regression cases.
+
+Record the seed, bounds, properties, witnesses, assumptions, and evidence paths. A successful campaign covers only the explored histories. Verify assumptions about real storage or native scheduling with targeted tests against those dependencies.

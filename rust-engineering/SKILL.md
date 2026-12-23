@@ -49,6 +49,15 @@ All new behavior and bug fixes follow **Red -> Green -> Refactor**:
 
 For runner setup, tag conventions (`@todo`, `@implemented`, `@slow`, `@network`, `@region`), hang watchdogs, and isolated `World` patterns, read [references/bdd-conventions.md](./references/bdd-conventions.md) and [resources/bdd_runner.rs](./resources/bdd_runner.rs).
 
+### Stateful and concurrent correctness
+
+When correctness depends on scheduling, retries, cancellation, or crash recovery, use the `verify-local` skill if available. Otherwise use deterministic integration tests with the project's existing harness. Apply these principles in either case.
+
+- **Before implementation**, state the invariant, observable outcomes, and when to check them. Derive expectations from the requirement or an independent model. Calling production logic to compute expected results can reproduce the same bug in the test.
+- **Exercise the production path**. Control time, randomness, scheduling, and I/O where relevant. Require evidence that the intended fault or interleaving occurred (a *witness*). For an idempotent write, drop the reply after commit, observe the retry, then check that exactly one durable effect remains.
+- **When a failure appears**, reproduce it, reduce the sequence, and retain the seed and failing trace as a regression. Confirm it fails for the intended reason before fixing the code. Keep the property unchanged through the repair unless the requirement changes.
+- **Report the limits** of exploration, including modeled dependencies and untested behavior. Missing witnesses or unresolved obligations make the result inconclusive.
+
 ## 3. Configure and Enforce Strict Lints
 
 Every Rust crate or workspace must pass the strict lint set with `-D warnings`:
@@ -89,6 +98,9 @@ Run `mise run check` after your final edit. It must pass, and no step may be ski
 | `mutants` | All tests together catch every mutant |
 | `deny`, `audit` | No findings beyond the documented ignores |
 | `semver` | No breaking change without the matching version bump |
+| `verify` (projects with a `verify-local` manifest only) | Retained regressions pass and the bounded campaign completes with all required properties and witnesses |
+
+For projects with a manifest, follow [bounded verification](./references/repo-practices.md#6-bounded-verification) to wire the project-specific task into both `check` and CI.
 
 If a project has no gate, install it first:
 
